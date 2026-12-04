@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de horas</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --panel: #f2f1ee; --ink: #2b2b2a; --muted: #77746d;
+    --line: #e3e1db; --accent: #1f6f6b; --accent-ink: #ffffff; --danger: #b3412f;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #191919; --panel: #232323; --ink: #ececea; --muted: #9a978f;
+      --line: #333330; --accent: #5cc2bb; --accent-ink: #0f1f1e; --danger: #e48a79;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 18px 16px 28px; }
+  button, input { font: inherit; color: inherit; }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .nav h1 { margin: 0; font-size: 17px; font-weight: 600; text-transform: capitalize; }
+  .icon-btn { width: 34px; height: 34px; border: 1px solid var(--line); background: var(--bg);
+    border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .icon-btn:hover { background: var(--panel); }
+  .total { margin: 14px 0 4px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .total .big { font-size: 46px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+  .total .lbl { color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 18px; }
+  .stat { background: var(--panel); border-radius: 10px; padding: 10px 12px; }
+  .stat .v { font-size: 18px; font-weight: 600; }
+  .stat .k { font-size: 12.5px; color: var(--muted); }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 20px 0 8px; }
+  .weeks { display: grid; gap: 6px; }
+  .week { display: grid; grid-template-columns: 118px 1fr 70px; align-items: center; gap: 10px; font-size: 13.5px; }
+  .week .bar { height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+  .week .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .week .h { text-align: right; font-variant-numeric: tabular-nums; }
+  form { display: grid; grid-template-columns: 1fr 76px 76px; gap: 8px; }
+  form .note { grid-column: 1 / -1; }
+  label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
+  input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .add { grid-column: 1 / -1; padding: 10px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .add:hover { filter: brightness(1.08); }
+  .days { display: grid; gap: 10px; }
+  .day { border-top: 1px solid var(--line); padding-top: 8px; }
+  .day-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+  .entry { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 13.5px; color: var(--muted); padding: 3px 0; }
+  .entry span:first-child { overflow-wrap: anywhere; }
+  .del { border: 0; background: none; color: var(--danger); cursor: pointer; font-size: 13px; padding: 2px 6px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .tools button { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px 10px;
+    cursor: pointer; font-size: 13px; }
+  .tools button:hover { background: var(--panel); }
+  .msg { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .warn { color: var(--danger); }
+  @media (max-width: 420px) { .week { grid-template-columns: 96px 1fr 60px; } .total .big { font-size: 38px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav">
+    <button class="icon-btn" id="prev" aria-label="Mes anterior">‹</button>
+    <h1 id="monthTitle"></h1>
+    <button class="icon-btn" id="next" aria-label="Mes siguiente">›</button>
+  </div>
+
+  <div class="total">
+    <span class="big" id="monthTotal">0 h</span>
+    <span class="lbl" id="monthLbl">total del mes</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v" id="todayV">0 h</div><div class="k">Hoy</div></div>
+    <div class="stat"><div class="v" id="weekV">0 h</div><div class="k">Esta semana</div></div>
+    <div class="stat"><div class="v" id="monthV">0 h</div><div class="k">Mes mostrado</div></div>
+  </div>
+
+  <h2>Cargar horas</h2>
+  <form id="form">
+    <label>Fecha <input type="date" id="date" required></label>
+    <label>Horas <input type="number" id="hh" min="0" max="24" step="1" value="1" inputmode="numeric"></label>
+    <label>Min <input type="number" id="mm" min="0" max="59" step="5" value="0" inputmode="numeric"></label>
+    <label class="note">Nota (opcional) <input type="text" id="note" maxlength="120" placeholder="Qué hiciste"></label>
+    <button class="add" type="submit">Agregar</button>
+  </form>
+
+  <h2>Semanas del mes</h2>
+  <div class="weeks" id="weeks"></div>
+
+  <h2>Registros</h2>
+  <div class="days" id="days"></div>
+
+  <div class="tools">
+    <button id="csv">Exportar CSV</button>
+    <button id="backup">Copia de seguridad</button>
+    <button id="restore">Restaurar copia</button>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'registro-horas-v1';
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  var entries = [];
+  var storageOk = true;
+  var view = new Date(); view.setDate(1);
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(entries)) entries = [];
+    } catch (e) { storageOk = false; entries = []; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(entries)); storageOk = true; }
+    catch (e) { storageOk = false; }
+    renderMsg();
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function mondayOf(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  function fmt(min) {
+    var h = Math.floor(min / 60), m = min % 60;
+    if (!h && !m) return '0 h';
+    if (!m) return h + ' h';
+    if (!h) return m + ' min';
+    return h + ' h ' + m + ' min';
+  }
+  function sum(list) { return list.reduce(function (a, e) { return a + e.min; }, 0); }
+  function el(id) { return document.getElementById(id); }
+
+  function render() {
+    var y = view.getFullYear(), mo = view.getMonth();
+    var inMonth = entries.filter(function (e) { var d = parse(e.date); return d.getFullYear() === y && d.getMonth() === mo; });
+    var now = new Date(), todayIso = iso(now);
+
+    el('monthTitle').textContent = MESES[mo] + ' ' + y;
+    var total = sum(inMonth);
+    el('monthTotal').textContent = fmt(total);
+    el('monthV').textContent = fmt(total);
+    var isCurrent = (y === now.getFullYear() && mo === now.getMonth());
+    var isPast = new Date(y, mo + 1, 1) <= now;
+    el('monthLbl').textContent = isPast ? 'total del mes (cerrado)' : 'acumulado del mes';
+
+    el('todayV').textContent = fmt(sum(entries.filter(function (e) { return e.date === todayIso; })));
+    var wStart = mondayOf(now), wEnd = new Date(wStart); wEnd.setDate(wEnd.getDate() + 6);
+    var ws = iso(wStart), we = iso(wEnd);
+    el('weekV').textContent = fmt(sum(entries.filter(function (e) { return e.date >= ws && e.date <= we; })));
+
+    // semanas del mes (lunes a domingo, contando solo los días del mes)
+    var weeksEl = el('weeks'); weeksEl.innerHTML = '';
+    var first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
+    var cur = mondayOf(first), rows = [], max = 0;
+    while (cur <= last) {
+      var s = new Date(cur), e2 = new Date(cur); e2.setDate(e2.getDate() + 6);
+      var from = s < first ? first : s, to = e2 > last ? last : e2;
+      var mins = sum(inMonth.filter(function (x) { return x.date >= iso(from) && x.date <= iso(to); }));
+      rows.push({ label: from.getDate() + ' – ' + to.getDate() + ' ' + MESES[mo].slice(0, 3), mins: mins });
+      if (mins > max) max = mins;
+      cur.setDate(cur.getDate() + 7);
+    }
+    rows.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'week';
+      var a = document.createElement('span'); a.textContent = r.label;
+      var bar = document.createElement('div'); bar.className = 'bar';
+      var i = document.createElement('i'); i.style.width = (max ? Math.round(r.mins / max * 100) : 0) + '%';
+      bar.appendChild(i);
+      var h = document.createElement('span'); h.className = 'h'; h.textContent = fmt(r.mins);
+      row.appendChild(a); row.appendChild(bar); row.appendChild(h);
+      weeksEl.appendChild(row);
+    });
+
+    // registros por día
+    var daysEl = el('days'); daysEl.innerHTML = '';
+    if (!inMonth.length) {
+      var empty = document.createElement('div'); empty.className = 'empty';
+      empty.textContent = 'Todavía no hay horas cargadas en este mes.';
+      daysEl.appendChild(empty);
+    } else {
+      var byDay = {};
+      inMonth.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
+      Object.keys(byDay).sort().reverse().forEach(function (d) {
+        var box = document.createElement('div'); box.className = 'day';
+        var dt = parse(d), head = document.createElement('div'); head.className = 'day-head';
+        var l = document.createElement('span'); l.textContent = DIAS[dt.getDay()] + ' ' + dt.getDate();
+        var r = document.createElement('span'); r.textContent = fmt(sum(byDay[d]));
+        head.appendChild(l); head.appendChild(r); box.appendChild(head);
+        byDay[d].forEach(function (e) {
+          var line = document.createElement('div'); line.className = 'entry';
+          var t = document.createElement('span'); t.textContent = fmt(e.min) + (e.note ? ' · ' + e.note : '');
+          var b = document.createElement('button'); b.className = 'del'; b.textContent = 'Borrar';
+          b.setAttribute('aria-label', 'Borrar registro');
+          b.addEventListener('click', function () {
+            entries = entries.filter(function (x) { return x.id !== e.id; });
+            save(); render();
+          });
+          line.appendChild(t); line.appendChild(b); box.appendChild(line);
+        });
+        daysEl.appendChild(box);
+      });
+    }
+    renderMsg();
+  }
+
+  function renderMsg(text) {
+    var m = el('msg');
+    if (text) { m.className = 'msg'; m.textContent = text; return; }
+    if (!storageOk) {
+      m.className = 'msg warn';
+      m.textContent = 'Este navegador no deja guardar datos acá. Lo que cargues se perderá al cerrar. Usá "Copia de seguridad" para no perderlo.';
+    } else { m.className = 'msg'; m.textContent = ''; }
+  }
+
+  el('prev').addEventListener('click', function () { view.setMonth(view.getMonth() - 1); render(); });
+  el('next').addEventListener('click', function () { view.setMonth(view.getMonth() + 1); render(); });
+
+  el('form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var h = parseInt(el('hh').value, 10) || 0, m = parseInt(el('mm').value, 10) || 0;
+    var min = h * 60 + m, d = el('date').value;
+    if (!d || min <= 0) { renderMsg('Indicá una fecha y una duración mayor a 0.'); return; }
+    entries.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: d, min: min, note: el('note').value.trim() });
+    el('note').value = '';
+    var dd = parse(d); view = new Date(dd.getFullYear(), dd.getMonth(), 1);
+    save(); render();
+  });
+
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function esc(s) { return '"' + String(s).replace(/"/g, '""') + '"'; }
+
+  el('csv').addEventListener('click', function () {
+    var rows = entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var csv = 'fecha,horas,minutos,total_horas_decimal,nota\n' + rows.map(function (e) {
+      return [e.date, Math.floor(e.min / 60), e.min % 60, (e.min / 60).toFixed(2), esc(e.note || '')].join(',');
+    }).join('\n');
+    download('registro-horas.csv', csv, 'text/csv');
+    renderMsg('Si el archivo no se descarga dentro de Notion, abrí el widget en una pestaña aparte.');
+  });
+  el('backup').addEventListener('click', function () {
+    download('registro-horas-backup.json', JSON.stringify(entries, null, 2), 'application/json');
+    renderMsg('Si el archivo no se descarga dentro de Notion, abrí el widget en una pestaña aparte.');
+  });
+  el('restore').addEventListener('click', function () { el('file').click(); });
+  el('file').addEventListener('change', function (ev) {
+    var f = ev.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var data = JSON.parse(r.result);
+        if (!Array.isArray(data)) throw new Error();
+        var ids = {}; entries.forEach(function (e) { ids[e.id] = 1; });
+        var added = 0;
+        data.forEach(function (e) {
+          if (e && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.min > 0 && !ids[e.id]) {
+            entries.push({ id: String(e.id || Date.now() + Math.random()), date: e.date, min: Math.round(e.min), note: String(e.note || '').slice(0, 120) });
+            added++;
+          }
+        });
+        save(); render(); renderMsg('Se restauraron ' + added + ' registros.');
+      } catch (e) { renderMsg('El archivo no es una copia de seguridad válida.'); }
+      el('file').value = '';
+    };
+    r.readAsText(f);
+  });
+
+  el('date').value = iso(new Date());
+  load(); render();
+})();
+</script>
+</body>
+</html>
