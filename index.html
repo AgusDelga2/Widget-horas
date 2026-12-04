@@ -74,21 +74,21 @@
   </div>
 
   <div class="total">
-    <span class="big" id="monthTotal">0 h</span>
+    <span class="big" id="monthTotal">0 hs</span>
     <span class="lbl" id="monthLbl">total del mes</span>
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="v" id="todayV">0 h</div><div class="k">Hoy</div></div>
-    <div class="stat"><div class="v" id="weekV">0 h</div><div class="k">Esta semana</div></div>
-    <div class="stat"><div class="v" id="monthV">0 h</div><div class="k">Mes mostrado</div></div>
+    <div class="stat"><div class="v" id="todayV">0 hs</div><div class="k">Hoy</div></div>
+    <div class="stat"><div class="v" id="weekV">0 hs</div><div class="k">Esta semana</div></div>
+    <div class="stat"><div class="v" id="monthV">0 hs</div><div class="k">Mes mostrado</div></div>
   </div>
 
   <h2>Cargar horas</h2>
   <form id="form">
     <label>Fecha <input type="date" id="date" required></label>
-    <label>Horas <input type="number" id="hh" min="0" max="24" step="1" value="1" inputmode="numeric"></label>
-    <label>Min <input type="number" id="mm" min="0" max="59" step="5" value="0" inputmode="numeric"></label>
+    <label>Horas <input type="number" id="hh" min="0" max="24" step="1" inputmode="numeric" placeholder="0"></label>
+    <label>Min <input type="number" id="mm" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>
     <label class="note">Nota (opcional) <input type="text" id="note" maxlength="120" placeholder="Qué hiciste"></label>
     <button class="add" type="submit">Agregar</button>
   </form>
@@ -135,11 +135,8 @@
   function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function mondayOf(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
   function fmt(min) {
-    var h = Math.floor(min / 60), m = min % 60;
-    if (!h && !m) return '0 h';
-    if (!m) return h + ' h';
-    if (!h) return m + ' min';
-    return h + ' h ' + m + ' min';
+    var h = Math.round(min / 60 * 100) / 100;
+    return h.toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' hs';
   }
   function sum(list) { return list.reduce(function (a, e) { return a + e.min; }, 0); }
   function el(id) { return document.getElementById(id); }
@@ -233,9 +230,12 @@
     ev.preventDefault();
     var h = parseInt(el('hh').value, 10) || 0, m = parseInt(el('mm').value, 10) || 0;
     var min = h * 60 + m, d = el('date').value;
-    if (!d || min <= 0) { renderMsg('Indicá una fecha y una duración mayor a 0.'); return; }
+    if (!d || h < 0 || m < 0 || m > 59 || min <= 0 || min > 24 * 60) { renderMsg('Indicá una fecha y una duración válida: horas, y minutos entre 0 y 59.'); return; }
     entries.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: d, min: min, note: el('note').value.trim() });
+    el('hh').value = '';
+    el('mm').value = '';
     el('note').value = '';
+    el('hh').focus();
     var dd = parse(d); view = new Date(dd.getFullYear(), dd.getMonth(), 1);
     save(); render();
   });
